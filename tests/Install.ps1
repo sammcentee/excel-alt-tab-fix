@@ -32,6 +32,9 @@ function Stop-FixHelper { $worker.Mode; $worker.Mode = $null }
 function Start-FixHelper($Mode) {
     if ($worker.FailNextStart) {
         $worker.FailNextStart = $false
+        if ($worker.LockOnFailure) {
+            $worker.Lock = [IO.File]::Open((Join-Path $installRoot 'ExcelAltFix.ps1'), 'Open', 'Read', 'None')
+        }
         throw 'Test startup failure.'
     }
     $worker.Mode = $Mode
@@ -56,13 +59,23 @@ function Get-CimInstance { throw 'Unexpected process lookup in install test.' }
     $payload = Join-Path $installed 'ExcelAltFix.ps1'
     $originalHash = (Get-FileHash -LiteralPath $payload).Hash
     Set-Content -LiteralPath (Join-Path $sourceRoot 'ExcelAltFix.ps1') -Value '# Updated dummy payload'
+    $worker.Mode = @('PowerShell', 'PowerShell') # A second launch can overlap the stop.
     $worker.FailNextStart = $true
     $failed = $false
     try { & $install -Mode PowerShell | Out-Null } catch { $failed = $_.Exception.Message -eq 'Test startup failure.' }
     Assert $failed 'The installer did not report the failed start.'
-    Assert ($worker.Mode -eq 'PowerShell') 'The installer did not restart the previous helper.'
+    Assert (($worker.Mode -is [string]) -and $worker.Mode -eq 'PowerShell') 'The installer did not restart the previous helper.'
     Assert ((Get-FileHash -LiteralPath $payload).Hash -eq $originalHash) 'The installer did not restore the previous script.'
     Assert ($shell.CreateShortcut($testLink).Arguments -eq $link.Arguments) 'The failed update changed the shortcut.'
+
+    $worker.FailNextStart = $worker.LockOnFailure = $true
+    $message = ''
+    try { & $install -Mode PowerShell | Out-Null } catch { $message = $_.Exception.Message }
+    finally { if ($worker.Lock) { $worker.Lock.Dispose() } }
+    $backup = Get-ChildItem -LiteralPath $installed -Recurse -Filter 'ExcelAltFix.ps1' |
+        Where-Object { $_.Directory.Name -eq 'backup' }
+    Assert ($backup -and $message.Contains($backup.DirectoryName)) 'Setup did not identify the backup after a locked rollback.'
+    Assert ((Get-FileHash -LiteralPath $backup.FullName).Hash -eq $originalHash) 'A locked rollback lost the original script.'
 
     & $disable | Out-Null
     Assert ($null -eq $worker.Mode) 'Disable left the helper active.'

@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'InstallCommon.ps1')
 $setup = Enter-FixSetup
 $stage = $null
+$keepBackup = $false
 try {
     $null = Get-FixStartupShortcut
     $names = @('Install.ps1', 'Disable.ps1', 'InstallCommon.ps1')
@@ -29,7 +30,7 @@ try {
         $names += 'ExcelAltFix.exe'
     }
 
-    $previous = Stop-FixHelper
+    $previous = Stop-FixHelper | Select-Object -Last 1
     $changed = @()
     $started = $false
     try {
@@ -57,12 +58,17 @@ try {
         $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($startupLink))
         $shortcut.Save()
     } catch {
-        if ($started) { $null = Stop-FixHelper }
-        foreach ($name in $changed) {
-            $oldFile = Join-Path $backup $name
-            $target = Join-Path $installRoot $name
-            if ([IO.File]::Exists($target)) { Remove-Item -LiteralPath $target -Force }
-            if ([IO.File]::Exists($oldFile)) { [IO.File]::Move($oldFile, $target) }
+        try {
+            if ($started) { $null = Stop-FixHelper }
+            foreach ($name in $changed) {
+                $oldFile = Join-Path $backup $name
+                $target = Join-Path $installRoot $name
+                if ([IO.File]::Exists($target)) { Remove-Item -LiteralPath $target -Force }
+                if ([IO.File]::Exists($oldFile)) { [IO.File]::Move($oldFile, $target) }
+            }
+        } catch {
+            $keepBackup = $true
+            throw "Setup could not restore all files. The remaining backup files are in '$backup'. $($_.Exception.Message)"
         }
         if ($previous) { Start-FixHelper $previous }
         throw
@@ -70,6 +76,6 @@ try {
     "Excel Alt fix ($Mode) is enabled now and at sign-in."
 } finally {
     try {
-        if ($stage -and [IO.Directory]::Exists($stage)) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        if ($stage -and !$keepBackup -and [IO.Directory]::Exists($stage)) { Remove-Item -LiteralPath $stage -Recurse -Force }
     } finally { $setup.Dispose() }
 }

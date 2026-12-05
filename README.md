@@ -45,17 +45,17 @@ To stop it and remove the Startup shortcut, run this command in PowerShell:
 powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.local\share\ExcelAltFix\Disable.ps1"
 ```
 
-The files stay in the install folder. To enable the helper again, run the install command for your chosen option from that folder.
+The files stay in the install folder. To enable the same option again, run its install command from that folder. To switch options, use the extracted ZIP.
 For full removal, delete the install folder after you run `Disable.ps1`.
 
 ## Compatibility and limits
 
 - Both options require desktop Excel on Windows. The PowerShell option requires Windows PowerShell 5.1 in Full Language mode.
-- Tests of the PowerShell option used 32-bit and 64-bit PowerShell on one x64 Windows PC. They covered simulated input, startup, mode changes, and shutdown. Tests did not cover 32-bit Windows or Windows on Arm.
+- Tests of the PowerShell option used 32-bit and 64-bit PowerShell on one x64 Windows PC. They covered simulated input, startup, mode changes, and shutdown. The tests did not use live Excel, 32-bit Windows, or Windows on Arm.
 - The compiled option requires x64 Windows and the 64-bit .NET Framework 4.x compiler. Tests of that helper used Windows 11 Home 25H2 and Microsoft 365 Excel x64.
 - Only normal Excel main windows receive the fix. It excludes Excel dialogs, Excel that runs as administrator, and other apps.
 - Right Alt and AltGr keep their normal behavior.
-- Tests with a physical keyboard in Excel, including Alt+mouse and Alt+Shift+Tab, remain open. Remote Desktop also remains untested.
+- Physical keyboard use in Excel remains untested. This includes Alt+mouse and Alt+Shift+Tab. Remote Desktop also remains untested.
 - Company policies or security software can block the scripts or helper. `-ExecutionPolicy Bypass` does not override Group Policy.
 
 If the tooltip shows `Excel Alt helper disabled after input failure`, run the install command for your chosen option again.
