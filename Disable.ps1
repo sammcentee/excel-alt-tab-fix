@@ -1,15 +1,12 @@
 $ErrorActionPreference = 'Stop'
-$targetExe = Join-Path $env:USERPROFILE '.local\share\ExcelAltFix\ExcelAltFix.exe'
-$startupLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Excel Alt shortcut fix.lnk'
-if (Test-Path -LiteralPath $startupLink) {
-    $shell = New-Object -ComObject WScript.Shell
-    if ($shell.CreateShortcut($startupLink).TargetPath -ne $targetExe) {
-        throw 'The startup shortcut does not point to this helper.'
+. (Join-Path $PSScriptRoot 'InstallCommon.ps1')
+$setup = Enter-FixSetup
+try {
+    $null = Get-FixStartupShortcut
+    $null = Stop-FixHelper
+    if (Test-Path -LiteralPath $startupLink) {
+        $null = Get-FixStartupShortcut
+        Remove-Item -LiteralPath $startupLink
     }
-    Remove-Item -LiteralPath $startupLink
-}
-Get-CimInstance Win32_Process -Filter "Name = 'ExcelAltFix.exe'" |
-    Where-Object { $_.ExecutablePath -eq $targetExe } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId }
-'Excel Alt fix is disabled. The source files remain available.'
-
+    'Excel Alt fix is disabled. The source files remain available.'
+} finally { $setup.Dispose() }
